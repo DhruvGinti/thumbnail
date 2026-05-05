@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LuminaEdit — Pro Studio v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+
+<!-- BRUSH CURSOR (custom) -->
+<div class="brush-cursor" id="brushCursor"></div>
+
+<div class="app-shell">
+
+<!-- HEADER -->
+<header>
+  <div class="logo-mark"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1L10.5 5.5H15L11.5 8.5L13 13L8 10L3 13L4.5 8.5L1 5.5H5.5L8 1Z" fill="white"/></svg></div>
+  <span class="logo-text">Lumina<span>Edit</span></span>
+  <span class="hchip">PRO v2</span>
+  <div class="spacer"></div>
+  <span id="fileName"></span>
+  <div class="undo-redo-group">
+    <button class="hbtn" id="undoBtn" onclick="undo()" disabled>↺ Undo</button>
+    <button class="hbtn" id="redoBtn" onclick="redo()" disabled>↻ Redo</button>
+  </div>
+  <button class="hbtn" onclick="resetAll()">🗑 Clear</button>
+  <!-- NANO BANANA BUTTON -->
+  <button class="nano-banana-btn" onclick="openAiModelModal()">
+    <span>🍌 AI Generate</span>
+    <span style="font-size:8px;background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:3px;font-weight:600;position:relative;z-index:1;">MODELS</span>
+  </button>
+  <button class="btn btn-export" onclick="exportImage()">⬇ Export PNG</button>
+</header>
+
+<!-- LEFT SIDEBAR -->
+<aside class="left">
+  <div class="sec-label">Import</div>
+  <div class="panel">
+    <label for="fileInput" class="btn btn-primary btn-full" style="cursor:pointer;margin-bottom:5px;">📷 Upload Background</label>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="loadImage(event)"/>
+    <label for="imgLayerInput" class="btn btn-purple btn-full" style="cursor:pointer;font-size:11px;">＋ Add Image Layer</label>
+    <input type="file" id="imgLayerInput" accept="image/*" style="display:none" onchange="addImageLayer(event)"/>
+    <button class="btn btn-success btn-full" style="margin-top:5px;font-size:11px;" onclick="addColorBackground()">🎨 New Color Background</button>
+  </div>
+
+  <!-- BACKGROUND COLOR THEME -->
+  <div class="sec-label">Background Theme</div>
+  <div class="panel">
+    <div class="color-theme-section">
+      <div style="font-size:10px;color:var(--text-3);margin-bottom:4px;">Gradient Presets</div>
+      <div class="gradient-presets" id="gradientPresets"></div>
+    </div>
+    <div class="custom-color-row">
+      <input type="color" id="bgColor1" value="#1a1a2e" oninput="applyCustomBg()"/>
+      <input type="color" id="bgColor2" value="#16213e" oninput="applyCustomBg()"/>
+      <input type="color" id="bgColor3" value="#0f3460" oninput="applyCustomBg()"/>
+      <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="applyCustomBg()">Apply</button>
+    </div>
+    <div style="margin-top:6px;display:flex;gap:4px;">
+      <select class="form-input" id="bgGradDir" style="font-size:10px;" onchange="applyCustomBg()">
+        <option value="to right">→ Horizontal</option>
+        <option value="to bottom">↓ Vertical</option>
+        <option value="135deg">↘ Diagonal</option>
+        <option value="radial">◎ Radial</option>
+      </select>
+    </div>
+    <div style="margin-top:6px;">
+      <div style="font-size:10px;color:var(--text-3);margin-bottom:4px;">Solid Colors</div>
+      <div class="palette-row" id="bgSolidPalette"></div>
+    </div>
+  </div>
+
+  <!-- ══ BRUSH TOOL ══ -->
+  <div class="sec-label">🖌 Brush & Object Edit <span class="ai-badge">NEW</span></div>
+  <div class="panel">
+    <div class="brush-mode-row">
+      <button class="brush-mode-btn" id="brushModeOff" onclick="setBrushMode('off')">Off</button>
+      <button class="brush-mode-btn active" id="brushModePaint" onclick="setBrushMode('paint')" style="display:none;">✏ Paint</button>
+      <button class="brush-mode-btn" id="brushModeErase" onclick="setBrushMode('erase')" style="display:none;">◻ Erase</button>
+    </div>
+    <button class="btn btn-warning btn-full" id="brushActivateBtn" onclick="activateBrush()" style="margin-bottom:5px;">🖌 Activate Brush</button>
+    <button class="btn btn-danger btn-full btn-sm" id="brushClearBtn" onclick="clearBrushMask()" style="display:none;margin-bottom:5px;">✕ Clear Mask</button>
+    <div class="range-row"><label>Size</label><input type="range" id="brushSize" min="5" max="120" value="30" oninput="updateBrushSize(this.value)"/><span class="range-val" id="brushSizeVal">30</span></div>
+    <div class="range-row"><label>Softness</label><input type="range" id="brushSoft" min="0" max="100" value="50" oninput="document.getElementById('brushSoftVal').textContent=this.value"/><span class="range-val" id="brushSoftVal">50</span></div>
+    <div class="range-row"><label>Opacity</label><input type="range" id="brushOpacity" min="10" max="100" value="80" oninput="document.getElementById('brushOpVal').textContent=this.value+'%'"/><span class="range-val" id="brushOpVal">80%</span></div>
+
+    <!-- OBJECT ADJUSTMENT (shown when mask exists) -->
+    <div class="brush-has-mask" id="brushObjPanel">
+      <div style="height:1px;background:var(--border);margin:10px 0;"></div>
+      <div style="font-size:10px;font-weight:700;color:var(--warning);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+        <span>●</span> Selection Adjustments
+      </div>
+      <div class="range-row" style="margin-top:3px;"><label>Brightness</label><input type="range" min="0" max="200" value="100" id="objBrightness" oninput="applyBrushAdjustments()"/><span class="range-val" id="objBrV">100</span></div>
+      <div class="range-row"><label>Contrast</label><input type="range" min="0" max="300" value="100" id="objContrast" oninput="applyBrushAdjustments()"/><span class="range-val" id="objCoV">100</span></div>
+      <div class="range-row"><label>Saturate</label><input type="range" min="0" max="400" value="100" id="objSaturate" oninput="applyBrushAdjustments()"/><span class="range-val" id="objSaV">100</span></div>
+      <div class="range-row"><label>Blur</label><input type="range" min="0" max="30" value="0" id="objBlur" oninput="applyBrushAdjustments()"/><span class="range-val" id="objBlV">0</span></div>
+      <div class="range-row"><label>Shadow</label><input type="range" min="0" max="30" value="0" id="objShadow" oninput="applyBrushAdjustments()"/><span class="range-val" id="objShV">0</span></div>
+      <div style="display:flex;gap:5px;margin-top:8px;align-items:center;">
+        <span style="font-size:11px;color:var(--text-2);">Color Tint</span>
+        <input type="color" id="objColorTint" value="#ff0000" oninput="applyBrushAdjustments()"/>
+        <div class="range-row" style="margin:0;flex:1;"><input type="range" min="0" max="100" value="0" id="objTintStrength" oninput="applyBrushAdjustments()"/><span class="range-val" id="objTiV">0%</span></div>
+      </div>
+      <div style="display:flex;gap:4px;margin-top:8px;">
+        <button class="btn btn-primary btn-sm" style="flex:1;" onclick="commitBrushAdjustments()">✓ Bake</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="resetBrushAdjustments()">↺ Reset</button>
+        <button class="btn btn-danger btn-sm" style="flex:1;" onclick="clearBrushMask()">✕ Clear</button>
+      </div>
+      <!-- OBJECT EFFECTS -->
+      <div style="margin-top:8px;">
+        <div style="font-size:9px;color:var(--text-3);margin-bottom:5px;text-transform:uppercase;letter-spacing:1px;">Quick Effects</div>
+        <div class="obj-prop-grid">
+          <button class="obj-prop-btn" onclick="applyObjEffect('pixelate')">⊞ Pixelate</button>
+          <button class="obj-prop-btn" onclick="applyObjEffect('outline')">⬡ Outline</button>
+          <button class="obj-prop-btn" onclick="applyObjEffect('glow')">✨ Glow</button>
+          <button class="obj-prop-btn" onclick="applyObjEffect('noir')">◐ Noir</button>
+          <button class="obj-prop-btn" onclick="applyObjEffect('emboss')">◈ Emboss</button>
+          <button class="obj-prop-btn" onclick="applyObjEffect('haze')">🌊 Haze</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEXT TOOL -->
+  <div class="sec-label">Text Tool</div>
+  <div class="panel">
+    <input type="text" id="textInput" class="form-input" placeholder="Your text here…" style="margin-bottom:6px;"/>
+    <select id="fontSelect" class="form-input" style="margin-bottom:5px;">
+      <option value="Impact, 'Arial Narrow', sans-serif">Impact — Bold</option>
+      <option value="'Syne', sans-serif">Syne — Display</option>
+      <option value="Georgia, serif">Georgia — Serif</option>
+      <option value="'Arial', sans-serif">Arial — Sans</option>
+      <option value="'Courier New', monospace">Courier — Mono</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+    </select>
+    <div style="display:flex;gap:4px;margin-bottom:5px;">
+      <button class="fx-btn" id="tb-bold" onclick="toggleTextStyle('bold')" style="flex:1;">B</button>
+      <button class="fx-btn" id="tb-italic" onclick="toggleTextStyle('italic')" style="flex:1;font-style:italic;">I</button>
+      <button class="fx-btn" id="tb-shadow" onclick="toggleTextStyle('shadow')" style="flex:1;">S̲</button>
+      <button class="fx-btn" id="tb-stroke" onclick="toggleTextStyle('stroke')" style="flex:1;">⊡</button>
+    </div>
+    <div class="range-row"><label>Size</label><input type="range" id="fontSizeRange" min="10" max="200" value="52" oninput="document.getElementById('fontSizeVal').textContent=this.value+'px'"/><span class="range-val" id="fontSizeVal">52px</span></div>
+    <div class="range-row"><label>Spacing</label><input type="range" id="letterSpacing" min="-10" max="40" value="0" oninput="document.getElementById('lsVal').textContent=this.value"/><span class="range-val" id="lsVal">0</span></div>
+    <div class="range-row"><label>Opacity</label><input type="range" id="textOpacity" min="0" max="100" value="100" oninput="document.getElementById('toVal').textContent=this.value+'%'"/><span class="range-val" id="toVal">100%</span></div>
+    <div class="tab-row" style="margin-top:8px;">
+      <div class="tab active" id="tab-solid" onclick="switchColorMode('solid')">Solid</div>
+      <div class="tab" id="tab-gradient" onclick="switchColorMode('gradient')">Gradient</div>
+    </div>
+    <div id="solidMode">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <input type="color" id="textColor" value="#ffffff"/>
+        <span style="font-size:11px;color:var(--text-2);">Fill</span>
+        <input type="color" id="textStrokeColor" value="#000000" style="margin-left:auto;"/>
+        <span style="font-size:11px;color:var(--text-2);">Stroke</span>
+      </div>
+      <div class="palette-row" id="quickPalette"></div>
+    </div>
+    <div id="gradientMode" style="display:none;">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:5px;">
+        <input type="color" id="gradColor1" value="#ff6b6b" oninput="updateGradPreview()"/>
+        <span style="font-size:10px;color:var(--text-2);">→</span>
+        <input type="color" id="gradColor2" value="#4ecdc4" oninput="updateGradPreview()"/>
+        <span style="font-size:10px;color:var(--text-2);">→</span>
+        <input type="color" id="gradColor3" value="#45b7d1" oninput="updateGradPreview()"/>
+      </div>
+      <select id="gradType" class="form-input" style="margin-bottom:5px;font-size:11px;" onchange="updateGradPreview()">
+        <option value="linear">Linear Left→Right</option>
+        <option value="linear-tb">Linear Top→Bottom</option>
+        <option value="linear-diag">Linear Diagonal</option>
+        <option value="radial">Radial</option>
+      </select>
+      <div class="grad-preview" id="gradPreview"></div>
+    </div>
+    <button class="btn btn-accent btn-full" style="margin-top:9px;" onclick="addText()">＋ Add Text Layer</button>
+  </div>
+
+  <!-- CROP & TRANSFORM -->
+  <div class="sec-label">Crop & Transform</div>
+  <div class="panel">
+    <div class="fx-grid">
+      <button class="btn btn-ghost btn-sm" onclick="flipH()">↔ Flip H</button>
+      <button class="btn btn-ghost btn-sm" onclick="flipV()">↕ Flip V</button>
+      <button class="btn btn-ghost btn-sm" onclick="rotate(-90)">↺ −90°</button>
+      <button class="btn btn-ghost btn-sm" onclick="rotate(90)">↻ +90°</button>
+    </div>
+  </div>
+
+  <!-- POLYGON MASK / CUT TOOL -->
+  <div class="sec-label">Polygon Mask / Cut</div>
+  <div class="panel">
+    <p style="font-size:10px;color:var(--text-3);margin-bottom:7px;line-height:1.5;">Click on canvas to draw polygon mask.</p>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;">
+      <button class="btn btn-warning btn-sm" id="polyStartBtn" onclick="startPolygon()">✏ Start</button>
+      <button class="btn btn-success btn-sm" id="polyCloseBtn" onclick="closePolygon()" disabled>✓ Apply</button>
+      <button class="btn btn-danger btn-sm" id="polyCancelBtn" onclick="cancelPolygon()" disabled>✕</button>
+    </div>
+    <p class="poly-point-count" id="polyPointCount">0 points placed</p>
+    <div style="margin-top:6px;">
+      <select class="form-input" id="polyMode" style="font-size:11px;">
+        <option value="cut">Cut (remove area)</option>
+        <option value="keep">Keep (mask outside)</option>
+        <option value="blur">Blur area</option>
+        <option value="darken">Darken area</option>
+        <option value="pixelate">Pixelate area</option>
+      </select>
+    </div>
+  </div>
+
+  <div style="flex:1;"></div>
+  <div style="font-size:9.5px;color:var(--text-3);text-align:center;padding:8px 4px;line-height:1.6;">LuminaEdit PRO v2 © 2025</div>
+</aside>
+
+<!-- CANVAS -->
+<main id="mainArea">
+  <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="drop-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
+    <p>Drop image here or <strong style="color:var(--accent2);">click to upload</strong></p>
+    <small>PNG · JPG · WebP · GIF — or start with a Color Background</small>
+  </div>
+
+  <div class="canvas-wrapper hidden" id="canvasWrapper">
+    <canvas id="mainCanvas"></canvas>
+    <canvas id="brushCanvas"></canvas>
+    <canvas id="polyCanvas"></canvas>
+    <div class="spinner-overlay hidden" id="spinnerOverlay">
+      <div class="spinner"></div>
+      <span class="spinner-label" id="spinnerLabel">Processing…</span>
+    </div>
+  </div>
+
+  <div id="splitViewer">
+    <div class="split-wrapper" id="splitWrapper">
+      <canvas id="splitBefore" class="split-canvas-before"></canvas>
+      <canvas id="splitAfter" class="split-canvas-after"></canvas>
+      <div class="split-divider" id="splitDivider"><div class="split-handle">⇔</div></div>
+      <span class="split-label split-label-before">BEFORE</span>
+      <span class="split-label split-label-after">✦ AI</span>
+      <div class="split-controls">
+        <button class="split-ctrl-btn split-ctrl-commit" onclick="commitAiChanges()">✓ Commit AI Changes</button>
+        <button class="split-ctrl-btn split-ctrl-discard" onclick="discardAiChanges()">Discard</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- RIGHT PANEL -->
+<aside class="right">
+  <div class="sec-label">Layers</div>
+  <div class="panel" style="min-height:80px;">
+    <div id="layersList"><p style="font-size:11px;color:var(--text-3);text-align:center;padding:8px;">No layers yet</p></div>
+  </div>
+
+  <div class="sec-label">Adjustments</div>
+  <div class="panel">
+    <div class="range-row"><label>Brightness</label><input type="range" id="brightnessR" min="0" max="200" value="100" oninput="adj('brightness',this.value,'brV')"/><span class="range-val" id="brV">100</span></div>
+    <div class="range-row"><label>Contrast</label><input type="range" id="contrastR" min="0" max="300" value="100" oninput="adj('contrast',this.value,'coV')"/><span class="range-val" id="coV">100</span></div>
+    <div class="range-row"><label>Saturate</label><input type="range" id="saturateR" min="0" max="400" value="100" oninput="adj('saturate',this.value,'saV')"/><span class="range-val" id="saV">100</span></div>
+    <div class="range-row"><label>Hue</label><input type="range" id="hueR" min="0" max="360" value="0" oninput="adj('hue',this.value,'huV')"/><span class="range-val" id="huV">0</span></div>
+    <div class="range-row"><label>Blur</label><input type="range" id="blurR" min="0" max="20" value="0" step="0.1" oninput="adj('blur',this.value,'blV')"/><span class="range-val" id="blV">0</span></div>
+    <div class="range-row"><label>Sharpen</label><input type="range" id="sharpenR" min="0" max="10" value="0" step="0.1" oninput="adj('sharpen',this.value,'shV')"/><span class="range-val" id="shV">0</span></div>
+    <div class="range-row"><label>Vignette</label><input type="range" id="vignetteR" min="0" max="100" value="0" oninput="adj('vignette',this.value,'viV')"/><span class="range-val" id="viV">0</span></div>
+    <div class="range-row"><label>Noise</label><input type="range" id="noiseR" min="0" max="100" value="0" oninput="adj('noise',this.value,'noV')"/><span class="range-val" id="noV">0</span></div>
+    <div class="range-row"><label>Temperature</label><input type="range" id="tempR" min="-100" max="100" value="0" oninput="adj('temp',this.value,'teV')"/><span class="range-val" id="teV">0</span></div>
+  </div>
+
+  <div class="sec-label">Style Filters</div>
+  <div class="panel">
+    <div class="fx-grid">
+      <button class="fx-btn" id="fx-grayscale" onclick="toggleFx('grayscale')">⬜ Grayscale</button>
+      <button class="fx-btn" id="fx-sepia" onclick="toggleFx('sepia')">🟫 Sepia</button>
+      <button class="fx-btn" id="fx-invert" onclick="toggleFx('invert')">⬛ Invert</button>
+      <button class="fx-btn" id="fx-vivid" onclick="toggleFx('vivid')">🌈 Vivid</button>
+      <button class="fx-btn" id="fx-vintage" onclick="toggleFx('vintage')">📷 Vintage</button>
+      <button class="fx-btn" id="fx-chrome" onclick="toggleFx('chrome')">✨ Chrome</button>
+      <button class="fx-btn" id="fx-fade" onclick="toggleFx('fade')">🌫 Fade</button>
+      <button class="fx-btn" id="fx-cool" onclick="toggleFx('cool')">❄️ Cool</button>
+    </div>
+  </div>
+
+  <div class="sec-label">Fusion Effects <span class="ai-badge">NEW</span></div>
+  <div class="panel">
+    <div class="fusion-effect-grid">
+      <button class="fusion-fx-btn" id="fusion-glitch" onclick="toggleFusionFx('glitch')">⚡ Glitch</button>
+      <button class="fusion-fx-btn" id="fusion-chromatic" onclick="toggleFusionFx('chromatic')">🔴 Chromatic</button>
+      <button class="fusion-fx-btn" id="fusion-bloom" onclick="toggleFusionFx('bloom')">✨ Bloom</button>
+      <button class="fusion-fx-btn" id="fusion-grain" onclick="toggleFusionFx('grain')">📽 Film Grain</button>
+      <button class="fusion-fx-btn" id="fusion-scanlines" onclick="toggleFusionFx('scanlines')">📺 Scanlines</button>
+      <button class="fusion-fx-btn" id="fusion-duotone" onclick="toggleFusionFx('duotone')">🎭 Duotone</button>
+      <button class="fusion-fx-btn" id="fusion-halftone" onclick="toggleFusionFx('halftone')">◉ Halftone</button>
+      <button class="fusion-fx-btn" id="fusion-haze" onclick="toggleFusionFx('haze')">🌊 Haze</button>
+    </div>
+    <div class="fusion-params" id="fusionParams"><div id="fusionParamContent"></div></div>
+  </div>
+
+  <div class="sec-label">AI Quick Actions</div>
+  <div class="panel">
+    <button class="btn btn-purple btn-full" style="margin-bottom:5px;" onclick="removeBackground()">◻ Remove BG</button>
+    <button class="btn btn-success btn-full" style="margin-bottom:5px;" onclick="aiEnhance()">⭐ AI Enhance</button>
+    <button class="btn btn-warning btn-full" onclick="aiUpscale()">⤢ AI Upscale 2×</button>
+  </div>
+
+  <div class="sec-label">Histogram</div>
+  <div class="panel" style="padding:8px;">
+    <canvas id="histCanvas"></canvas>
+  </div>
+</aside>
+
+<div class="status-bar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">No image loaded</span>
+  <span class="status-sep">|</span>
+  <span id="canvasSize">—</span>
+  <span class="status-sep">|</span>
+  <span id="zoomLevel">100%</span>
+  <span class="status-sep">|</span>
+  <span id="historyInfo">History: 0/0</span>
+  <span class="status-sep">|</span>
+  <span id="brushModeStatus" style="color:var(--warning);display:none;">🖌 Brush Active</span>
+  <div style="flex:1;"></div>
+  <span id="coordInfo" style="font-size:10px;color:var(--text-3);">x:— y:—</span>
+</div>
+</div>
+
+<!-- TEXT EDIT POPUP -->
+<div id="textEditPopup">
+  <div class="popup-header">
+    <span class="popup-title">✏ Edit Text Layer</span>
+    <span class="popup-close" onclick="closeTextEdit()">×</span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:7px;">
+    <input type="text" id="editTextContent" class="form-input" placeholder="Text content…"/>
+    <select id="editFontSelect" class="form-input" style="font-size:11px;">
+      <option value="Impact, 'Arial Narrow', sans-serif">Impact</option>
+      <option value="'Syne', sans-serif">Syne</option>
+      <option value="Georgia, serif">Georgia</option>
+      <option value="'Arial', sans-serif">Arial</option>
+      <option value="'Courier New', monospace">Courier</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+    </select>
+    <div class="range-row"><label style="width:50px;">Size</label><input type="range" id="editFontSize" min="10" max="300" value="52" oninput="liveEditText()"/><span class="range-val" id="editFontSizeVal">52px</span></div>
+    <div class="range-row"><label style="width:50px;">Spacing</label><input type="range" id="editLetterSpacing" min="-10" max="40" value="0" oninput="liveEditText()"/><span class="range-val" id="editLsVal">0</span></div>
+    <div class="range-row"><label style="width:50px;">Opacity</label><input type="range" id="editOpacity" min="0" max="100" value="100" oninput="liveEditText()"/><span class="range-val" id="editOpVal">100%</span></div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <input type="color" id="editTextColor" value="#ffffff" oninput="liveEditText()"/>
+      <span style="font-size:10px;color:var(--text-2);">Fill</span>
+      <input type="color" id="editStrokeColor" value="#000000" oninput="liveEditText()"/>
+      <span style="font-size:10px;color:var(--text-2);">Stroke</span>
+    </div>
+    <div style="display:flex;gap:4px;">
+      <button class="fx-btn" id="edit-tb-bold" onclick="toggleEditStyle('bold')" style="flex:1;">B</button>
+      <button class="fx-btn" id="edit-tb-italic" onclick="toggleEditStyle('italic')" style="flex:1;font-style:italic;">I</button>
+      <button class="fx-btn" id="edit-tb-shadow" onclick="toggleEditStyle('shadow')" style="flex:1;">S̲</button>
+      <button class="fx-btn" id="edit-tb-stroke" onclick="toggleEditStyle('stroke')" style="flex:1;">⊡</button>
+    </div>
+    <div style="display:flex;gap:4px;margin-top:4px;">
+      <button class="btn btn-primary" style="flex:1;font-size:11px;" onclick="commitTextEdit()">✓ Apply</button>
+      <button class="btn btn-danger" style="flex:1;font-size:11px;" onclick="closeTextEdit()">✕ Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- OLD AI SIDEBAR (hidden, kept for compatibility) -->
+<div id="aiSidebar" style="display:none;"></div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- AI MODEL PICKER MODAL                         -->
+<!-- ══════════════════════════════════════════════ -->
+<div id="aiModelModal">
+  <div class="modal-card">
+    <button class="modal-close-btn" onclick="closeAiModelModal()">×</button>
+    <div class="modal-title">✦ AI Generate</div>
+    <div class="modal-sub">Choose an AI model to enhance your edited canvas</div>
+
+    <div class="model-status-pill">
+      <div class="dot"></div>
+      <span>Models connected — API keys stored in session only</span>
+    </div>
+
+    <!-- MODEL CARDS -->
+    <div class="model-grid" id="modelGrid">
+      <div class="model-card selected" data-model="nano_banana" onclick="selectModel(this)">
+        <span class="model-icon">🍌</span>
+        <div class="model-name"><span class="nano-banana-tag">Nano Banana</span></div>
+        <div class="model-provider">Claude claude-sonnet · Anthropic</div>
+        <div class="model-desc">AI-powered image analysis, style transfer & smart enhancement using Claude Vision.</div>
+        <span class="model-badge badge-free">Built-in</span>
+      </div>
+      <div class="model-card" data-model="gpt4o" onclick="selectModel(this)">
+        <span class="model-icon">🤖</span>
+        <div class="model-name">GPT-4o Vision</div>
+        <div class="model-provider">GPT-4o · OpenAI</div>
+        <div class="model-desc">Analyze image composition and generate detailed enhancement instructions.</div>
+        <span class="model-badge badge-key">API Key Required</span>
+      </div>
+      <div class="model-card" data-model="dalle3" onclick="selectModel(this)">
+        <span class="model-icon">🎨</span>
+        <div class="model-name">DALL·E 3</div>
+        <div class="model-provider">DALL·E 3 · OpenAI</div>
+        <div class="model-desc">Generate new images from your edited canvas using prompt-guided image generation.</div>
+        <span class="model-badge badge-key">API Key Required</span>
+      </div>
+      <div class="model-card" data-model="stability" onclick="selectModel(this)">
+        <span class="model-icon">🌀</span>
+        <div class="model-name">Stable Diffusion</div>
+        <div class="model-provider">SD 3.5 · Stability AI</div>
+        <div class="model-desc">Image-to-image generation with fine control over style and composition changes.</div>
+        <span class="model-badge badge-key">API Key Required</span>
+      </div>
+    </div>
+
+    <!-- API KEY INPUT (shown per model) -->
+    <div class="api-key-section" id="apiKeySection">
+      <div class="api-key-label">
+        <div class="key-icon" id="apiKeyIcon">🍌</div>
+        <span id="apiKeyLabel">Nano Banana uses built-in Claude API — no key needed</span>
+      </div>
+      <div class="api-key-input-wrap" id="apiKeyInputWrap" style="display:none;">
+        <input type="password" class="api-key-input" id="apiKeyInput" placeholder="Paste your API key here…"/>
+        <button class="api-key-toggle" onclick="toggleApiKeyVisibility()">Show</button>
+        <button class="api-key-toggle" onclick="saveApiKey()" style="background:#3b82f620;color:var(--accent2);border-color:#3b82f640;">Save</button>
+      </div>
+      <div id="apiKeySavedNote" style="font-size:10px;color:var(--success);margin-top:5px;display:none;">✓ Key saved for this session</div>
+    </div>
+
+    <!-- STYLE + PROMPT -->
+    <div style="margin-bottom:16px;">
+      <div style="font-size:10px;font-weight:700;color:var(--ai-accent);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+        <span style="width:4px;height:4px;border-radius:50%;background:var(--ai-accent);display:inline-block;box-shadow:0 0 6px var(--ai-accent);"></span>
+        Style Preset
+      </div>
+      <div class="style-preset-grid" id="modalStyleGrid">
+        <div class="style-preset selected" data-style="cinematic" onclick="selectModalStyle(this)"><span class="style-preset-icon">🎬</span><span class="style-preset-name">Cinematic</span></div>
+        <div class="style-preset" data-style="photorealistic" onclick="selectModalStyle(this)"><span class="style-preset-icon">📸</span><span class="style-preset-name">Photorealistic</span></div>
+        <div class="style-preset" data-style="digital-art" onclick="selectModalStyle(this)"><span class="style-preset-icon">🎨</span><span class="style-preset-name">Digital Art</span></div>
+        <div class="style-preset" data-style="neon-noir" onclick="selectModalStyle(this)"><span class="style-preset-icon">🌆</span><span class="style-preset-name">Neon Noir</span></div>
+        <div class="style-preset" data-style="oil-painting" onclick="selectModalStyle(this)"><span class="style-preset-icon">🖼</span><span class="style-preset-name">Oil Painting</span></div>
+        <div class="style-preset" data-style="anime" onclick="selectModalStyle(this)"><span class="style-preset-icon">⛩</span><span class="style-preset-name">Anime</span></div>
+        <div class="style-preset" data-style="vintage-film" onclick="selectModalStyle(this)"><span class="style-preset-icon">🎞</span><span class="style-preset-name">Vintage Film</span></div>
+        <div class="style-preset" data-style="surreal" onclick="selectModalStyle(this)"><span class="style-preset-icon">🌀</span><span class="style-preset-name">Surreal</span></div>
+      </div>
+    </div>
+
+    <!-- STRENGTH -->
+    <div style="margin-bottom:16px;">
+      <div style="font-size:10px;font-weight:700;color:var(--ai-accent);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+        <span style="width:4px;height:4px;border-radius:50%;background:var(--ai-accent);display:inline-block;box-shadow:0 0 6px var(--ai-accent);"></span>
+        Generation Strength
+      </div>
+      <div class="ai-slider-wrap">
+        <div style="display:flex;justify-content:space-between;"><span style="font-size:10px;color:var(--text-3);">Preserve</span><span style="font-size:10px;color:var(--text-3);">Reimagine</span></div>
+        <div class="ai-slider-row"><input type="range" id="modalAiStrength" min="1" max="100" value="55" oninput="document.getElementById('modalStrengthVal').textContent=this.value+'%'"/><span class="ai-slider-val" id="modalStrengthVal">55%</span></div>
+        <p class="ai-strength-desc">Balanced — preserves edits while enhancing quality.</p>
+      </div>
+    </div>
+
+    <!-- PROMPT + GENERATE -->
+    <div style="margin-bottom:16px;">
+      <div class="ai-prompt-label">✦ Prompt <span style="color:var(--text-3);">(optional)</span></div>
+      <textarea class="ai-prompt-input" id="modalAiPrompt" placeholder="e.g. dramatic lighting, sharp focus, golden hour…" rows="2"></textarea>
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select class="ai-select" id="modalAiResolution" style="max-width:160px;">
+        <option value="1x">Original (1×)</option>
+        <option value="2x" selected>Upscale 2×</option>
+        <option value="4x">Upscale 4×</option>
+      </select>
+      <button class="modal-generate-btn" id="modalGenerateBtn" onclick="runModalGeneration()" style="flex:1;">✦ Generate Now</button>
+    </div>
+
+    <!-- PROGRESS (in modal) -->
+    <div id="modalProgress" style="display:none;margin-top:20px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+        <div class="ai-orb" style="width:42px;height:42px;"></div>
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;background:linear-gradient(135deg,#a5b4fc,#e879f9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;" id="modalProgressLabel">Processing…</div>
+          <div style="font-size:10px;color:var(--text-3);" id="modalProgressModel">Nano Banana</div>
+        </div>
+      </div>
+      <div class="ai-progress-track" style="margin-bottom:0;"><div class="ai-progress-fill" id="modalProgressFill"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:5px;">
+        <span style="font-size:10px;color:var(--text-3);" id="modalProgressPhase">Initializing…</span>
+        <span style="font-size:10px;color:var(--ai-accent);font-weight:700;" id="modalProgressPct">0%</span>
+      </div>
+      <button class="btn-ai-cancel" style="margin-top:10px;" onclick="cancelModalGeneration()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="thumb.js"></script>
+
+</body>
+</html>
